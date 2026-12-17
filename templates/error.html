@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Configuracao Necessaria - Amigo Secreto</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body class="reveal-body">
+  <main class="reveal-wrapper">
+    <div class="reveal-card">
+      <div class="badge">Banco de Dados</div>
+      <h1>Conexao PostgreSQL Neon</h1>
+      <p class="reveal-text">{{ message }}</p>
+      <p class="small-muted">Verifique a variavel <code>DATABASE_URL</code> ou <code>POSTGRES_URL</code> nas configuracoes da Vercel ou no seu arquivo <code>.env</code>.</p>
+    </div>
+  </main>
+</body>
+</html>

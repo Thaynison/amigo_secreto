@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amigo Secreto de Natal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="snow-layer" aria-hidden="true"></div>
+  <canvas id="confettiCanvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+  <nav class="topbar">
+    <div class="container topbar-inner">
+      <a href="{{ url_for('index') }}" class="brand">Amigo Secreto</a>
+      <a href="{{ url_for('admin_page') }}" class="nav-link">Painel do Organizador</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="container">
+      <div class="badge">Sorteio Oficial de Natal</div>
+      <h1 id="eventTitle">Amigo Secreto de Natal</h1>
+      <p class="subtitle">Selecione seu nome, clique em rodar e descubra quem voce tirou. Cada pessoa so pode sortear 1 unica vez.</p>
+      <div id="eventMeta" class="meta-pills hidden"></div>
+    </div>
+  </header>
+
+  <main class="container participant-main">
+    <!-- Estado: Aguardando Organizador -->
+    <section id="closedCard" class="card center-card hidden">
+      <div class="status-icon">&#127876;</div>
+      <h2>Sorteio ainda nao liberado</h2>
+      <p class="muted-text">
+        O organizador esta finalizando a lista de participantes. Assim que ele liberar o sorteio, voce podera escolher seu nome e rodar aqui.
+      </p>
+      <a href="{{ url_for('admin_page') }}" class="btn btn-outline">Sou o organizador</a>
+    </section>
+
+    <!-- Estado: Sorteio Aberto -->
+    <section id="spinCard" class="card spin-card hidden">
+      <div class="progress-header">
+        <span class="progress-label">Progresso do grupo</span>
+        <span id="progressText" class="progress-count">0 de 0 sorteados</span>
+      </div>
+      <div class="progress-track">
+        <div id="progressFill" class="progress-fill" style="width: 0%"></div>
+      </div>
+
+      <div id="stepSelect" class="spin-stage">
+        <h2>Quem e voce?</h2>
+        <p class="muted-text">Escolha seu nome abaixo para liberar o botao de sorteio. Certifique-se de que ninguem esta olhando sua tela.</p>
+
+        <div class="select-wrap">
+          <label for="participantSelect">Seu nome na lista</label>
+          <select id="participantSelect">
+            <option value="">-- Selecione seu nome --</option>
+          </select>
+        </div>
+
+        <div id="alreadyDrawnAlert" class="alert-box hidden">
+          Este participante ja realizou o sorteio. Cada pessoa pode rodar apenas 1 vez.
+        </div>
+
+        <!-- Visor da Roleta -->
+        <div class="roulette-box" aria-live="polite">
+          <div class="roulette-label">Roleta do Amigo Secreto</div>
+          <div id="rouletteDisplay" class="roulette-display">Pronto para sortear</div>
+        </div>
+
+        <button type="button" id="spinBtn" class="btn btn-gold btn-lg full-btn" disabled>
+          Rodar e Descobrir meu Amigo Secreto
+        </button>
+      </div>
+
+      <!-- Resultado Revelado -->
+      <div id="stepResult" class="result-stage hidden">
+        <span class="pill-success">Sorteio salvo com sucesso!</span>
+        <p class="result-intro">Ola, <strong id="resGiver"></strong>! Voce tirou:</p>
+        <div id="resReceiver" class="receiver-highlight"></div>
+        <div id="resWishlistBox" class="wishlist-box hidden">
+          <strong>Dica de presente:</strong>
+          <p id="resWishlist"></p>
+        </div>
+        <p class="secret-warning">
+          Anote ou tire um print agora. Por seguranca, voce nao podera rodar novamente depois de sair desta tela.
+        </p>
+        <button type="button" id="hideResultBtn" class="btn btn-outline">
+          Ocultar da tela
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <footer class="footer">
+    <div class="container">
+      <p>Amigo Secreto de Natal &bull; Python + Flask + PostgreSQL Neon</p>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='participant.js') }}"></script>
+</body>
+</html>

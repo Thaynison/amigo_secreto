@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Painel do Organizador - Amigo Secreto</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="snow-layer" aria-hidden="true"></div>
+
+  <nav class="topbar">
+    <div class="container topbar-inner">
+      <a href="{{ url_for('index') }}" class="brand">Amigo Secreto</a>
+      <div class="topbar-actions">
+        <a href="{{ url_for('index') }}" class="nav-link">Tela do Participante</a>
+        {% if is_admin %}
+        <a href="{{ url_for('admin_logout') }}" class="nav-link nav-logout">Sair</a>
+        {% endif %}
+      </div>
+    </div>
+  </nav>
+
+  <header class="hero hero-compact">
+    <div class="container">
+      <div class="badge">Area Administrativa</div>
+      <h1>Painel do Organizador</h1>
+      <p class="subtitle">Cadastre os nomes no PostgreSQL Neon, libere o sorteio e acompanhe quem ja rodou sem quebrar o segredo.</p>
+    </div>
+  </header>
+
+  <main class="container">
+    {% if not is_admin %}
+    <section class="card center-card login-card">
+      <h2>Acesso do Organizador</h2>
+      <p class="muted-text">Digite a senha configurada em <code>ADMIN_PIN</code> (padrao: <code>natal2026</code>).</p>
+      <form id="loginForm" class="form-stack">
+        <div class="field">
+          <label for="adminPin">Senha de acesso</label>
+          <input type="password" id="adminPin" placeholder="Digite a senha" required autocomplete="current-password" />
+        </div>
+        <button type="submit" class="btn btn-primary full-btn">Entrar no Painel</button>
+      </form>
+    </section>
+    {% else %}
+    <div class="main-grid">
+      <section class="card">
+        <div class="card-header">
+          <h2>1. Detalhes da Festa</h2>
+        </div>
+        <form id="settingsForm" class="form-grid">
+          <div class="field full">
+            <label for="eventName">Nome do Evento</label>
+            <input type="text" id="eventName" maxlength="100" placeholder="Ex: Amigo Secreto Familia Silva" />
+          </div>
+          <div class="field">
+            <label for="eventBudget">Valor Sugerido</label>
+            <input type="text" id="eventBudget" maxlength="60" placeholder="Ex: R$ 50 a R$ 80" />
+          </div>
+          <div class="field">
+            <label for="eventDate">Data da Troca</label>
+            <input type="text" id="eventDate" maxlength="60" placeholder="Ex: 24/12 as 22h" />
+          </div>
+          <div class="field full">
+            <button type="submit" class="btn btn-outline">Salvar Detalhes</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>2. Cadastrar Participantes</h2>
+          <div class="tabs">
+            <button type="button" class="tab-btn active" data-tab="single">Um por vez</button>
+            <button type="button" class="tab-btn" data-tab="bulk">Em lote</button>
+          </div>
+        </div>
+
+        <form id="singleForm" class="form-stack">
+          <div class="field">
+            <label for="participantName">Nome *</label>
+            <input type="text" id="participantName" placeholder="Ex: Maria Clara" required maxlength="80" />
+          </div>
+          <div class="field">
+            <label for="participantWishlist">Dica de Presente (opcional)</label>
+            <input type="text" id="participantWishlist" placeholder="Ex: Livros, chocolate amargo" maxlength="200" />
+          </div>
+          <button type="submit" class="btn btn-primary">Adicionar</button>
+        </form>
+
+        <form id="bulkForm" class="form-stack hidden">
+          <div class="field">
+            <label for="bulkNames">Um nome por linha (opcional: <code>Nome - Dica</code>)</label>
+            <textarea id="bulkNames" rows="5" placeholder="Ana - Caneca&#10;Bruno - Camiseta M&#10;Carla - Vinho&#10;Diego"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">Importar Lista</button>
+        </form>
+      </section>
+
+      <section class="card full-span">
+        <div class="card-header">
+          <div>
+            <h2>3. Participantes (<span id="participantCount">0</span>)</h2>
+            <p class="small-muted" id="drawStatusText"></p>
+          </div>
+          <div class="header-actions">
+            <button type="button" id="copyAppUrlBtn" class="btn btn-ghost btn-sm">Copiar Link do App</button>
+            <button type="button" id="clearAllBtn" class="btn btn-danger-ghost btn-sm">Apagar Tudo</button>
+          </div>
+        </div>
+
+        <div id="participantsList" class="participants-grid">
+          <p class="empty-state">Nenhum participante cadastrado ainda.</p>
+        </div>
+
+        <div class="draw-bar">
+          <p class="draw-hint" id="drawHint">Cadastre pelo menos 2 pessoas (ideal: 3 ou mais) e libere o sorteio.</p>
+          <div class="draw-actions">
+            <button type="button" id="resetDrawBtn" class="btn btn-danger-ghost hidden">Resetar Sorteio</button>
+            <button type="button" id="startDrawBtn" class="btn btn-gold" disabled>Liberar Sorteio para Participantes</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    {% endif %}
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <footer class="footer">
+    <div class="container">
+      <p>Amigo Secreto de Natal &bull; PostgreSQL Neon + Vercel</p>
+    </div>
+  </footer>
+
+  <script>
+    window.IS_ADMIN = {{ 'true' if is_admin else 'false' }};
+  </script>
+  <script src="{{ url_for('static', filename='admin.js') }}"></script>
+</body>
+</html>
