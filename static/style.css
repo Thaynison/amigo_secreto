@@ -64,7 +64,6 @@ body {
   z-index: 1;
 }
 
-/* Topbar */
 .topbar {
   background: var(--pine-dark);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
@@ -111,7 +110,6 @@ body {
   color: #ffb8bd;
 }
 
-/* Hero */
 .hero {
   background: linear-gradient(135deg, var(--pine-dark) 0%, var(--pine) 60%, #1b4d35 100%);
   color: #fff;
@@ -168,7 +166,6 @@ body {
   border-radius: 999px;
 }
 
-/* Layout */
 main.container {
   flex: 1;
 }
@@ -245,7 +242,6 @@ main.container {
   margin-top: 4px;
 }
 
-/* Progresso */
 .progress-header {
   display: flex;
   justify-content: space-between;
@@ -279,7 +275,6 @@ main.container {
   transition: width 0.4s ease;
 }
 
-/* Roleta do Participante */
 .select-wrap {
   display: flex;
   flex-direction: column;
@@ -334,7 +329,6 @@ main.container {
   margin-bottom: 14px;
 }
 
-/* Resultado */
 .result-stage {
   text-align: center;
   padding: 12px 4px;
@@ -375,7 +369,6 @@ main.container {
   margin-bottom: 18px;
 }
 
-/* Formularios */
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -451,7 +444,6 @@ textarea:focus {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
 }
 
-/* Botoes */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -543,7 +535,6 @@ textarea:focus {
   flex-wrap: wrap;
 }
 
-/* Lista de Participantes */
 .participants-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
@@ -631,6 +622,53 @@ textarea:focus {
   flex-wrap: wrap;
 }
 
+/* Lista de Pares (Apenas Admin) */
+.pairs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pair-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 13px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fdfbf7;
+}
+
+.pair-names {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.98rem;
+}
+
+.pair-giver {
+  font-weight: 700;
+  color: var(--pine);
+}
+
+.pair-arrow {
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.pair-receiver {
+  font-weight: 700;
+  color: var(--crimson);
+}
+
+.pair-wish {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
 .pill-success {
   display: inline-block;
   background: var(--success-bg);
@@ -676,7 +714,6 @@ textarea:focus {
   font-size: 0.84rem;
 }
 
-/* Error page */
 .reveal-body {
   background: linear-gradient(160deg, var(--pine-dark) 0%, var(--pine) 60%);
   align-items: center;

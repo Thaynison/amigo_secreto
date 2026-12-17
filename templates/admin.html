@@ -28,7 +28,7 @@
     <div class="container">
       <div class="badge">Area Administrativa</div>
       <h1>Painel do Organizador</h1>
-      <p class="subtitle">Cadastre os nomes no PostgreSQL Neon, libere o sorteio e acompanhe quem ja rodou sem quebrar o segredo.</p>
+      <p class="subtitle">Cadastre os nomes no PostgreSQL Neon, libere o sorteio e consulte quem tirou quem (visivel apenas aqui).</p>
     </div>
   </header>
 
@@ -123,6 +123,18 @@
             <button type="button" id="startDrawBtn" class="btn btn-gold" disabled>Liberar Sorteio para Participantes</button>
           </div>
         </div>
+      </section>
+
+      <!-- Secao exclusiva do Admin: Quem sorteou quem -->
+      <section id="pairsSection" class="card full-span hidden">
+        <div class="card-header">
+          <div>
+            <h2>4. Resultado do Sorteio (Apenas Admin)</h2>
+            <p class="small-muted">Consulte aqui caso algum participante esqueca quem tirou.</p>
+          </div>
+          <button type="button" id="togglePairsBtn" class="btn btn-outline btn-sm">Mostrar Quem Tirou Quem</button>
+        </div>
+        <div id="pairsList" class="pairs-list hidden"></div>
       </section>
     </div>
     {% endif %}

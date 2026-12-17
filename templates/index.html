@@ -30,7 +30,6 @@
   </header>
 
   <main class="container participant-main">
-    <!-- Estado: Aguardando Organizador -->
     <section id="closedCard" class="card center-card hidden">
       <div class="status-icon">&#127876;</div>
       <h2>Sorteio ainda nao liberado</h2>
@@ -40,7 +39,6 @@
       <a href="{{ url_for('admin_page') }}" class="btn btn-outline">Sou o organizador</a>
     </section>
 
-    <!-- Estado: Sorteio Aberto -->
     <section id="spinCard" class="card spin-card hidden">
       <div class="progress-header">
         <span class="progress-label">Progresso do grupo</span>
@@ -65,7 +63,6 @@
           Este participante ja realizou o sorteio. Cada pessoa pode rodar apenas 1 vez.
         </div>
 
-        <!-- Visor da Roleta -->
         <div class="roulette-box" aria-live="polite">
           <div class="roulette-label">Roleta do Amigo Secreto</div>
           <div id="rouletteDisplay" class="roulette-display">Pronto para sortear</div>
@@ -76,7 +73,6 @@
         </button>
       </div>
 
-      <!-- Resultado Revelado -->
       <div id="stepResult" class="result-stage hidden">
         <span class="pill-success">Sorteio salvo com sucesso!</span>
         <p class="result-intro">Ola, <strong id="resGiver"></strong>! Voce tirou:</p>

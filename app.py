@@ -156,8 +156,6 @@ def ensure_db():
         return render_template("error.html", message=str(exc)), 500
 
 
-# ===================== PAGINAS =====================
-
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -173,8 +171,6 @@ def admin_logout():
     session.pop("is_admin", None)
     return redirect(url_for("admin_page"))
 
-
-# ===================== API PUBLICA (PARTICIPANTE) =====================
 
 @app.route("/api/public/info", methods=["GET"])
 def api_public_info():
@@ -208,11 +204,6 @@ def api_public_info():
 
 @app.route("/api/spin", methods=["POST"])
 def api_spin():
-    """
-    Participante informa seu nome e roda o sorteio.
-    - Acao permitida apenas 1 vez por pessoa (controlada com lock transacional no PostgreSQL).
-    - Garante que ninguem tire a si mesmo nem repita sorteados.
-    """
     data = request.get_json(silent=True) or {}
     raw_name = (data.get("name") or "").strip()
     if not raw_name:
@@ -248,7 +239,6 @@ def api_spin():
                     404,
                 )
 
-            # Lock exclusivo na linha do participante para impedir duplo clique / concorrencia
             cur.execute(
                 """
                 SELECT d.id, d.drawn, d.drawn_at, r.name AS receiver_name, r.wishlist AS receiver_wishlist
@@ -302,8 +292,6 @@ def api_spin():
     )
 
 
-# ===================== API ADMIN (ORGANIZADOR) =====================
-
 @app.route("/api/admin/login", methods=["POST"])
 def api_admin_login():
     data = request.get_json(silent=True) or {}
@@ -327,9 +315,12 @@ def api_admin_state():
                     p.name,
                     p.wishlist,
                     COALESCE(d.drawn, FALSE) AS drawn,
-                    d.drawn_at
+                    d.drawn_at,
+                    r.name AS receiver_name,
+                    r.wishlist AS receiver_wishlist
                 FROM participants p
                 LEFT JOIN draws d ON d.giver_id = p.id
+                LEFT JOIN participants r ON r.id = d.receiver_id
                 ORDER BY p.id ASC
                 """
             )
@@ -472,7 +463,6 @@ def api_admin_delete_participant(participant_id: int):
 @app.route("/api/admin/draw/start", methods=["POST"])
 @admin_required
 def api_admin_start_draw():
-    """Gera o emparelhamento completo sem repeticoes no PostgreSQL e libera para os participantes rodarem."""
     with get_db() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT id FROM participants ORDER BY id ASC")

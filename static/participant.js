@@ -135,7 +135,6 @@ function runRouletteAnimation(finalName, poolNames) {
       const randomName = names[step % names.length];
       els.rouletteDisplay.textContent = randomName;
       step += 1;
-      // Desaceleracao progressiva
       const delay = 55 + Math.pow(step, 1.55) * 4;
       setTimeout(tick, delay);
     }

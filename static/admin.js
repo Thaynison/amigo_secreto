@@ -53,9 +53,13 @@ if (!window.IS_ADMIN) {
     resetDrawBtn: document.getElementById("resetDrawBtn"),
     copyAppUrlBtn: document.getElementById("copyAppUrlBtn"),
     clearAllBtn: document.getElementById("clearAllBtn"),
+    pairsSection: document.getElementById("pairsSection"),
+    pairsList: document.getElementById("pairsList"),
+    togglePairsBtn: document.getElementById("togglePairsBtn"),
   };
 
   let adminState = { settings: {}, participants: [], draw_open: false };
+  let showPairs = false;
 
   async function fetchAdminState() {
     const res = await fetch("/api/admin/state");
@@ -122,6 +126,8 @@ if (!window.IS_ADMIN) {
         "Sorteio ativo! Compartilhe o link da pagina inicial para cada pessoa entrar com o nome e rodar.";
       els.startDrawBtn.classList.add("hidden");
       els.resetDrawBtn.classList.remove("hidden");
+      els.pairsSection.classList.remove("hidden");
+      renderPairs(list);
     } else {
       els.drawHint.textContent =
         list.length >= 2
@@ -129,8 +135,50 @@ if (!window.IS_ADMIN) {
           : "Cadastre pelo menos 2 pessoas (ideal: 3 ou mais) para liberar o sorteio.";
       els.startDrawBtn.classList.remove("hidden");
       els.resetDrawBtn.classList.add("hidden");
+      els.pairsSection.classList.add("hidden");
+      showPairs = false;
+      els.pairsList.classList.add("hidden");
+      els.togglePairsBtn.textContent = "Mostrar Quem Tirou Quem";
     }
   }
+
+  function renderPairs(list) {
+    const withPairs = list.filter((p) => p.receiver_name);
+    if (withPairs.length === 0) {
+      els.pairsList.innerHTML = '<p class="empty-state">Nenhum par gerado.</p>';
+      return;
+    }
+    els.pairsList.innerHTML = withPairs
+      .map(
+        (p) => `
+      <div class="pair-row">
+        <div>
+          <div class="pair-names">
+            <span class="pair-giver">${escapeHtml(p.name)}</span>
+            <span class="pair-arrow">&rarr;</span>
+            <span class="pair-receiver">${escapeHtml(p.receiver_name)}</span>
+          </div>
+          ${
+            p.receiver_wishlist
+              ? `<div class="pair-wish">Dica de ${escapeHtml(p.receiver_name)}: ${escapeHtml(p.receiver_wishlist)}</div>`
+              : ""
+          }
+        </div>
+        <span class="status-tag ${p.drawn ? "done" : ""}">
+          ${p.drawn ? "Ja rodou" : "Ainda nao rodou"}
+        </span>
+      </div>`
+      )
+      .join("");
+  }
+
+  els.togglePairsBtn.addEventListener("click", () => {
+    showPairs = !showPairs;
+    els.pairsList.classList.toggle("hidden", !showPairs);
+    els.togglePairsBtn.textContent = showPairs
+      ? "Ocultar Resultado"
+      : "Mostrar Quem Tirou Quem";
+  });
 
   window.deleteParticipant = async function (id) {
     const res = await fetch(`/api/admin/participants/${id}`, { method: "DELETE" });
