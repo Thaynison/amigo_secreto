@@ -22,71 +22,104 @@
 
   <header class="hero">
     <div class="container">
-      <div class="badge">Sorteio Oficial de Natal</div>
+      <div class="badge">Acesso Privado por PIN</div>
       <h1 id="eventTitle">Amigo Secreto de Natal</h1>
-      <p class="subtitle">Selecione seu nome, clique em rodar e descubra quem voce tirou. Cada pessoa so pode sortear 1 unica vez.</p>
+      <p class="subtitle">Digite o seu PIN individual para acessar seu perfil, rodar o sorteio e consultar as informacoes de quem voce tirou sempre que precisar.</p>
       <div id="eventMeta" class="meta-pills hidden"></div>
     </div>
   </header>
 
   <main class="container participant-main">
-    <section id="closedCard" class="card center-card hidden">
-      <div class="status-icon">&#127876;</div>
-      <h2>Sorteio ainda nao liberado</h2>
-      <p class="muted-text">
-        O organizador esta finalizando a lista de participantes. Assim que ele liberar o sorteio, voce podera escolher seu nome e rodar aqui.
-      </p>
-      <a href="{{ url_for('admin_page') }}" class="btn btn-outline">Sou o organizador</a>
-    </section>
-
-    <section id="spinCard" class="card spin-card hidden">
+    <section class="card spin-card">
       <div class="progress-header">
         <span class="progress-label">Progresso do grupo</span>
-        <span id="progressText" class="progress-count">0 de 0 sorteados</span>
+        <span id="progressText" class="progress-count">Carregando...</span>
       </div>
       <div class="progress-track">
         <div id="progressFill" class="progress-fill" style="width: 0%"></div>
       </div>
 
-      <div id="stepSelect" class="spin-stage">
-        <h2>Quem e voce?</h2>
-        <p class="muted-text">Escolha seu nome abaixo para liberar o botao de sorteio. Certifique-se de que ninguem esta olhando sua tela.</p>
+      <!-- ETAPA 1: Login com PIN -->
+      <div id="stepPin" class="spin-stage">
+        <h2>Entrar no seu Perfil</h2>
+        <p class="muted-text">Informe o codigo PIN de 6 digitos que o organizador entregou para voce.</p>
 
-        <div class="select-wrap">
-          <label for="participantSelect">Seu nome na lista</label>
-          <select id="participantSelect">
-            <option value="">-- Selecione seu nome --</option>
-          </select>
+        <form id="pinForm" class="form-stack">
+          <div class="field">
+            <label for="pinInput">Seu PIN de acesso</label>
+            <input
+              type="text"
+              id="pinInput"
+              class="pin-input"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              maxlength="10"
+              placeholder="Ex: 482915"
+              required
+            />
+          </div>
+          <button type="submit" id="enterPinBtn" class="btn btn-primary btn-lg full-btn">
+            Acessar Meu Perfil
+          </button>
+        </form>
+      </div>
+
+      <!-- ETAPA 2: Sorteio ainda fechado -->
+      <div id="stepWaiting" class="result-stage hidden">
+        <div class="status-icon">&#127876;</div>
+        <h2>Ola, <span id="waitGiver"></span>!</h2>
+        <p class="muted-text">
+          Seu PIN esta confirmado, mas o organizador ainda nao liberou o sorteio. Guarde este PIN e volte assim que ele avisar.
+        </p>
+        <button type="button" class="btn btn-outline exit-profile-btn">Sair do Perfil</button>
+      </div>
+
+      <!-- ETAPA 3: Roleta (apenas 1 vez) -->
+      <div id="stepSpin" class="spin-stage hidden">
+        <div class="profile-greeting">
+          <div>
+            <span class="small-muted">Perfil conectado</span>
+            <h2>Ola, <span id="spinGiver"></span>!</h2>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm exit-profile-btn">Sair</button>
         </div>
 
-        <div id="alreadyDrawnAlert" class="alert-box hidden">
-          Este participante ja realizou o sorteio. Cada pessoa pode rodar apenas 1 vez.
-        </div>
+        <p class="muted-text">
+          Certifique-se de que ninguem esta olhando sua tela e clique no botao abaixo para rodar. Voce so pode sortear 1 unica vez.
+        </p>
 
         <div class="roulette-box" aria-live="polite">
           <div class="roulette-label">Roleta do Amigo Secreto</div>
           <div id="rouletteDisplay" class="roulette-display">Pronto para sortear</div>
         </div>
 
-        <button type="button" id="spinBtn" class="btn btn-gold btn-lg full-btn" disabled>
+        <button type="button" id="spinBtn" class="btn btn-gold btn-lg full-btn">
           Rodar e Descobrir meu Amigo Secreto
         </button>
       </div>
 
+      <!-- ETAPA 4: Perfil com o Sorteado + Informacoes Detalhadas -->
       <div id="stepResult" class="result-stage hidden">
-        <span class="pill-success">Sorteio salvo com sucesso!</span>
-        <p class="result-intro">Ola, <strong id="resGiver"></strong>! Voce tirou:</p>
-        <div id="resReceiver" class="receiver-highlight"></div>
-        <div id="resWishlistBox" class="wishlist-box hidden">
-          <strong>Dica de presente:</strong>
-          <p id="resWishlist"></p>
+        <div class="profile-greeting">
+          <span class="pill-success">Sorteio confirmado</span>
+          <button type="button" class="btn btn-ghost btn-sm exit-profile-btn">Sair do Perfil</button>
         </div>
-        <p class="secret-warning">
-          Anote ou tire um print agora. Por seguranca, voce nao podera rodar novamente depois de sair desta tela.
+
+        <p class="result-intro">Ola, <strong id="resGiver"></strong>! Seu Amigo Secreto e:</p>
+        <div id="resReceiver" class="receiver-highlight"></div>
+
+        <div id="receiverDetails" class="details-card hidden">
+          <h3>Informacoes e Preferencias</h3>
+          <div id="detailsGrid" class="details-list"></div>
+        </div>
+
+        <p id="noDetailsHint" class="muted-text hidden">
+          O organizador ainda nao cadastrou dicas extras para esta pessoa. Volte com seu PIN mais tarde para conferir se houve atualizacao.
         </p>
-        <button type="button" id="hideResultBtn" class="btn btn-outline">
-          Ocultar da tela
-        </button>
+
+        <p class="secret-warning">
+          Sempre que quiser consultar essas informacoes novamente, basta acessar o app com o seu PIN.
+        </p>
       </div>
     </section>
   </main>

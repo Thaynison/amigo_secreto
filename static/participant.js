@@ -1,27 +1,31 @@
 const appState = {
-  participants: [],
-  drawOpen: false,
+  activePin: "",
+  giverName: "",
+  poolNames: [],
   spinning: false,
 };
 
 const els = {
   eventTitle: document.getElementById("eventTitle"),
   eventMeta: document.getElementById("eventMeta"),
-  closedCard: document.getElementById("closedCard"),
-  spinCard: document.getElementById("spinCard"),
   progressText: document.getElementById("progressText"),
   progressFill: document.getElementById("progressFill"),
-  stepSelect: document.getElementById("stepSelect"),
+  stepPin: document.getElementById("stepPin"),
+  stepWaiting: document.getElementById("stepWaiting"),
+  stepSpin: document.getElementById("stepSpin"),
   stepResult: document.getElementById("stepResult"),
-  participantSelect: document.getElementById("participantSelect"),
-  alreadyDrawnAlert: document.getElementById("alreadyDrawnAlert"),
+  pinForm: document.getElementById("pinForm"),
+  pinInput: document.getElementById("pinInput"),
+  enterPinBtn: document.getElementById("enterPinBtn"),
+  waitGiver: document.getElementById("waitGiver"),
+  spinGiver: document.getElementById("spinGiver"),
   rouletteDisplay: document.getElementById("rouletteDisplay"),
   spinBtn: document.getElementById("spinBtn"),
   resGiver: document.getElementById("resGiver"),
   resReceiver: document.getElementById("resReceiver"),
-  resWishlistBox: document.getElementById("resWishlistBox"),
-  resWishlist: document.getElementById("resWishlist"),
-  hideResultBtn: document.getElementById("hideResultBtn"),
+  receiverDetails: document.getElementById("receiverDetails"),
+  detailsGrid: document.getElementById("detailsGrid"),
+  noDetailsHint: document.getElementById("noDetailsHint"),
   toast: document.getElementById("toast"),
 };
 
@@ -31,6 +35,22 @@ function showToast(msg) {
   els.toast.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => els.toast.classList.remove("show"), 3500);
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function showStep(stepEl) {
+  [els.stepPin, els.stepWaiting, els.stepSpin, els.stepResult].forEach((el) =>
+    el.classList.add("hidden")
+  );
+  stepEl.classList.remove("hidden");
 }
 
 async function loadPublicInfo() {
@@ -53,69 +73,45 @@ async function loadPublicInfo() {
     els.eventMeta.classList.add("hidden");
   }
 
-  appState.drawOpen = Boolean(data.draw_open);
-  appState.participants = data.participants || [];
-
-  if (!appState.drawOpen) {
-    els.closedCard.classList.remove("hidden");
-    els.spinCard.classList.add("hidden");
-    return;
-  }
-
-  els.closedCard.classList.add("hidden");
-  els.spinCard.classList.remove("hidden");
-
   const total = data.total_participants || 0;
   const drawn = data.drawn_count || 0;
   const pct = total > 0 ? Math.round((drawn / total) * 100) : 0;
-  els.progressText.textContent = `${drawn} de ${total} sorteados`;
-  els.progressFill.style.width = `${pct}%`;
-
-  const previousValue = els.participantSelect.value;
-  els.participantSelect.innerHTML = '<option value="">-- Selecione seu nome --</option>';
-  appState.participants.forEach((p) => {
-    const opt = document.createElement("option");
-    opt.value = p.name;
-    opt.textContent = p.drawn ? `${p.name} (ja sorteou)` : p.name;
-    opt.dataset.drawn = p.drawn ? "1" : "0";
-    els.participantSelect.appendChild(opt);
-  });
-
-  if (previousValue) {
-    els.participantSelect.value = previousValue;
-  }
-  updateSelectionUI();
+  els.progressText.textContent = data.draw_open
+    ? `${drawn} de ${total} sorteados`
+    : "Sorteio em preparacao";
+  els.progressFill.style.width = `${data.draw_open ? pct : 0}%`;
 }
 
-function updateSelectionUI() {
-  const selectedName = els.participantSelect.value;
-  const participant = appState.participants.find((p) => p.name === selectedName);
+function renderReceiverResult(giverName, receiver) {
+  els.resGiver.textContent = giverName;
+  els.resReceiver.textContent = receiver.name;
 
-  if (!participant) {
-    els.alreadyDrawnAlert.classList.add("hidden");
-    els.spinBtn.disabled = true;
-    els.rouletteDisplay.textContent = "Pronto para sortear";
-    return;
-  }
+  const fields = [
+    { label: "Sugestoes de Presente", value: receiver.wishlist },
+    { label: "Tamanhos (Roupa / Calcado)", value: receiver.sizes },
+    { label: "Cores / Estilos Favoritos", value: receiver.favorites },
+    { label: "O que NAO gosta / Restricoes", value: receiver.dislikes },
+    { label: "Informacoes Especificas", value: receiver.notes },
+  ].filter((f) => f.value && f.value.trim().length > 0);
 
-  if (participant.drawn) {
-    els.alreadyDrawnAlert.classList.remove("hidden");
-    els.spinBtn.disabled = true;
-    els.rouletteDisplay.textContent = "Sorteio ja realizado";
+  if (fields.length > 0) {
+    els.detailsGrid.innerHTML = fields
+      .map(
+        (f) => `
+      <div class="detail-item">
+        <span class="detail-label">${escapeHtml(f.label)}</span>
+        <span class="detail-value">${escapeHtml(f.value)}</span>
+      </div>`
+      )
+      .join("");
+    els.receiverDetails.classList.remove("hidden");
+    els.noDetailsHint.classList.add("hidden");
   } else {
-    els.alreadyDrawnAlert.classList.add("hidden");
-    els.spinBtn.disabled = false;
-    els.rouletteDisplay.textContent = "Clique em Rodar!";
+    els.receiverDetails.classList.add("hidden");
+    els.noDetailsHint.classList.remove("hidden");
   }
-}
 
-function escapeHtml(str) {
-  return String(str)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
+  showStep(els.stepResult);
 }
 
 function runRouletteAnimation(finalName, poolNames) {
@@ -132,8 +128,7 @@ function runRouletteAnimation(finalName, poolNames) {
         resolve();
         return;
       }
-      const randomName = names[step % names.length];
-      els.rouletteDisplay.textContent = randomName;
+      els.rouletteDisplay.textContent = names[step % names.length];
       step += 1;
       const delay = 55 + Math.pow(step, 1.55) * 4;
       setTimeout(tick, delay);
@@ -186,68 +181,98 @@ function launchConfetti() {
   draw();
 }
 
-els.participantSelect.addEventListener("change", updateSelectionUI);
+els.pinForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const pin = els.pinInput.value.trim();
+  if (!pin) return;
+
+  els.enterPinBtn.disabled = true;
+  els.enterPinBtn.textContent = "Verificando PIN...";
+
+  try {
+    const res = await fetch("/api/profile/access", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pin }),
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      showToast(data.error || "PIN invalido.");
+      return;
+    }
+
+    appState.activePin = pin;
+    appState.giverName = data.giver_name;
+    appState.poolNames = data.pool_names || [];
+
+    if (!data.draw_open) {
+      els.waitGiver.textContent = data.giver_name;
+      showStep(els.stepWaiting);
+      return;
+    }
+
+    if (data.drawn && data.receiver) {
+      renderReceiverResult(data.giver_name, data.receiver);
+      return;
+    }
+
+    els.spinGiver.textContent = data.giver_name;
+    els.rouletteDisplay.textContent = "Clique em Rodar!";
+    showStep(els.stepSpin);
+  } catch {
+    showToast("Erro de conexao. Tente novamente.");
+  } finally {
+    els.enterPinBtn.disabled = false;
+    els.enterPinBtn.textContent = "Acessar Meu Perfil";
+  }
+});
 
 els.spinBtn.addEventListener("click", async () => {
-  if (appState.spinning) return;
-  const selectedName = els.participantSelect.value;
-  if (!selectedName) return;
+  if (appState.spinning || !appState.activePin) return;
 
   appState.spinning = true;
   els.spinBtn.disabled = true;
-  els.participantSelect.disabled = true;
   els.spinBtn.textContent = "Sorteando...";
 
   try {
     const res = await fetch("/api/spin", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: selectedName }),
+      body: JSON.stringify({ pin: appState.activePin }),
     });
     const data = await res.json();
 
     if (!res.ok) {
       showToast(data.error || "Nao foi possivel realizar o sorteio.");
-      await loadPublicInfo();
-      els.participantSelect.disabled = false;
-      els.spinBtn.textContent = "Rodar e Descobrir meu Amigo Secreto";
-      appState.spinning = false;
       return;
     }
 
-    const pool = appState.participants
-      .map((p) => p.name)
-      .filter((n) => n !== selectedName);
-
-    await runRouletteAnimation(data.receiver_name, pool);
-    launchConfetti();
-
-    els.resGiver.textContent = data.giver_name;
-    els.resReceiver.textContent = data.receiver_name;
-    if (data.receiver_wishlist) {
-      els.resWishlist.textContent = data.receiver_wishlist;
-      els.resWishlistBox.classList.remove("hidden");
-    } else {
-      els.resWishlistBox.classList.add("hidden");
+    if (!data.already_drawn) {
+      await runRouletteAnimation(data.receiver.name, appState.poolNames);
+      launchConfetti();
     }
 
-    els.stepSelect.classList.add("hidden");
-    els.stepResult.classList.remove("hidden");
+    renderReceiverResult(data.giver_name, data.receiver);
     await loadPublicInfo();
   } catch {
     showToast("Erro de conexao. Tente novamente.");
   } finally {
-    els.participantSelect.disabled = false;
+    els.spinBtn.disabled = false;
     els.spinBtn.textContent = "Rodar e Descobrir meu Amigo Secreto";
     appState.spinning = false;
   }
 });
 
-els.hideResultBtn.addEventListener("click", () => {
-  els.stepResult.classList.add("hidden");
-  els.stepSelect.classList.remove("hidden");
-  els.participantSelect.value = "";
-  updateSelectionUI();
+document.querySelectorAll(".exit-profile-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    appState.activePin = "";
+    appState.giverName = "";
+    appState.poolNames = [];
+    els.pinInput.value = "";
+    showStep(els.stepPin);
+    els.pinInput.focus();
+  });
 });
 
 loadPublicInfo();

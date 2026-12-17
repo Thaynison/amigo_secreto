@@ -53,13 +53,39 @@ if (!window.IS_ADMIN) {
     resetDrawBtn: document.getElementById("resetDrawBtn"),
     copyAppUrlBtn: document.getElementById("copyAppUrlBtn"),
     clearAllBtn: document.getElementById("clearAllBtn"),
-    pairsSection: document.getElementById("pairsSection"),
+    // Aba Informacoes das Pessoas
+    profilesEmpty: document.getElementById("profilesEmpty"),
+    profilesEditor: document.getElementById("profilesEditor"),
+    profilePersonSelect: document.getElementById("profilePersonSelect"),
+    profileForm: document.getElementById("profileForm"),
+    profWishlist: document.getElementById("profWishlist"),
+    profSizes: document.getElementById("profSizes"),
+    profFavorites: document.getElementById("profFavorites"),
+    profDislikes: document.getElementById("profDislikes"),
+    profNotes: document.getElementById("profNotes"),
+    // Aba Resultados
+    resultsClosedHint: document.getElementById("resultsClosedHint"),
     pairsList: document.getElementById("pairsList"),
     togglePairsBtn: document.getElementById("togglePairsBtn"),
   };
 
   let adminState = { settings: {}, participants: [], draw_open: false };
   let showPairs = false;
+  let selectedProfileId = null;
+
+  // Navegacao entre abas principais do Admin
+  document.querySelectorAll(".admin-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".admin-tab").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".admin-tab-panel").forEach((p) => p.classList.add("hidden"));
+      btn.classList.add("active");
+      document.getElementById(`tab-${btn.dataset.adminTab}`).classList.remove("hidden");
+    });
+  });
+
+  function hasExtraInfo(p) {
+    return Boolean(p.wishlist || p.sizes || p.favorites || p.dislikes || p.notes);
+  }
 
   async function fetchAdminState() {
     const res = await fetch("/api/admin/state");
@@ -95,26 +121,39 @@ if (!window.IS_ADMIN) {
         .map(
           (p) => `
         <div class="participant-item">
-          <div>
+          <div class="participant-top">
             <div class="participant-name">${escapeHtml(p.name)}</div>
             ${
-              p.wishlist
-                ? `<div class="participant-wish">Dica: ${escapeHtml(p.wishlist)}</div>`
-                : ""
-            }
-            ${
-              open
-                ? `<span class="status-tag ${p.drawn ? "done" : ""}">${
-                    p.drawn ? "Ja sorteou" : "Aguardando rodar"
-                  }</span>`
+              !open
+                ? `<button class="remove-btn" title="Remover" onclick="deleteParticipant(${p.id})">&times;</button>`
                 : ""
             }
           </div>
-          ${
-            !open
-              ? `<button class="remove-btn" title="Remover" onclick="deleteParticipant(${p.id})">&times;</button>`
-              : ""
-          }
+
+          <div class="participant-pin-row">
+            <div>
+              <span class="small-muted">PIN: </span>
+              <span class="pin-code">${escapeHtml(p.access_pin || "------")}</span>
+            </div>
+            <div class="pin-actions">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="copyPin('${escapeHtml(p.name)}', '${escapeHtml(p.access_pin || "")}')">Copiar</button>
+              <button type="button" class="btn btn-ghost btn-sm" title="Gerar novo PIN" onclick="regenPin(${p.id}, '${escapeHtml(p.name)}')">Novo</button>
+            </div>
+          </div>
+
+          <div class="participant-badges">
+            ${
+              open
+                ? `<span class="status-tag ${p.drawn ? "done" : ""}">${
+                    p.drawn ? "Ja rodou" : "Aguardando rodar"
+                  }</span>`
+                : ""
+            }
+            <span class="status-tag ${hasExtraInfo(p) ? "info-ok" : ""}">
+              ${hasExtraInfo(p) ? "Info preenchida" : "Sem info extra"}
+            </span>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="openProfileEditor(${p.id})">Editar Info</button>
+          </div>
         </div>`
         )
         .join("");
@@ -123,10 +162,11 @@ if (!window.IS_ADMIN) {
     els.startDrawBtn.disabled = list.length < 2 || open;
     if (open) {
       els.drawHint.textContent =
-        "Sorteio ativo! Compartilhe o link da pagina inicial para cada pessoa entrar com o nome e rodar.";
+        "Sorteio ativo! Entregue o link do app e o PIN individual de cada pessoa.";
       els.startDrawBtn.classList.add("hidden");
       els.resetDrawBtn.classList.remove("hidden");
-      els.pairsSection.classList.remove("hidden");
+      els.resultsClosedHint.classList.add("hidden");
+      els.togglePairsBtn.classList.remove("hidden");
       renderPairs(list);
     } else {
       els.drawHint.textContent =
@@ -135,11 +175,49 @@ if (!window.IS_ADMIN) {
           : "Cadastre pelo menos 2 pessoas (ideal: 3 ou mais) para liberar o sorteio.";
       els.startDrawBtn.classList.remove("hidden");
       els.resetDrawBtn.classList.add("hidden");
-      els.pairsSection.classList.add("hidden");
+      els.resultsClosedHint.classList.remove("hidden");
+      els.togglePairsBtn.classList.add("hidden");
       showPairs = false;
       els.pairsList.classList.add("hidden");
       els.togglePairsBtn.textContent = "Mostrar Quem Tirou Quem";
     }
+
+    renderProfilesTab(list);
+  }
+
+  function renderProfilesTab(list) {
+    if (list.length === 0) {
+      els.profilesEmpty.classList.remove("hidden");
+      els.profilesEditor.classList.add("hidden");
+      return;
+    }
+
+    els.profilesEmpty.classList.add("hidden");
+    els.profilesEditor.classList.remove("hidden");
+
+    els.profilePersonSelect.innerHTML = list
+      .map(
+        (p) =>
+          `<option value="${p.id}">${escapeHtml(p.name)} (PIN: ${escapeHtml(p.access_pin || "")})</option>`
+      )
+      .join("");
+
+    if (!selectedProfileId || !list.some((p) => p.id === Number(selectedProfileId))) {
+      selectedProfileId = list[0].id;
+    }
+    els.profilePersonSelect.value = String(selectedProfileId);
+    fillProfileForm(Number(selectedProfileId));
+  }
+
+  function fillProfileForm(id) {
+    const p = (adminState.participants || []).find((item) => item.id === id);
+    if (!p) return;
+    selectedProfileId = id;
+    els.profWishlist.value = p.wishlist || "";
+    els.profSizes.value = p.sizes || "";
+    els.profFavorites.value = p.favorites || "";
+    els.profDislikes.value = p.dislikes || "";
+    els.profNotes.value = p.notes || "";
   }
 
   function renderPairs(list) {
@@ -172,13 +250,34 @@ if (!window.IS_ADMIN) {
       .join("");
   }
 
-  els.togglePairsBtn.addEventListener("click", () => {
-    showPairs = !showPairs;
-    els.pairsList.classList.toggle("hidden", !showPairs);
-    els.togglePairsBtn.textContent = showPairs
-      ? "Ocultar Resultado"
-      : "Mostrar Quem Tirou Quem";
-  });
+  window.openProfileEditor = function (id) {
+    selectedProfileId = id;
+    document.querySelector('[data-admin-tab="profiles"]').click();
+    els.profilePersonSelect.value = String(id);
+    fillProfileForm(id);
+  };
+
+  window.copyPin = async function (name, pin) {
+    const text = `Ola ${name}! Acesse ${window.location.origin}/ e use seu PIN secreto: ${pin}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(`PIN de ${name} copiado!`);
+    } catch {
+      prompt(`PIN de ${name}:`, text);
+    }
+  };
+
+  window.regenPin = async function (id, name) {
+    if (!confirm(`Gerar um novo PIN para ${name}? O PIN antigo deixara de funcionar.`)) return;
+    const res = await fetch(`/api/admin/participants/${id}/regenerate-pin`, { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) {
+      showToast(data.error || "Erro ao gerar novo PIN.");
+      return;
+    }
+    showToast(`Novo PIN de ${name}: ${data.access_pin}`);
+    fetchAdminState();
+  };
 
   window.deleteParticipant = async function (id) {
     const res = await fetch(`/api/admin/participants/${id}`, { method: "DELETE" });
@@ -190,6 +289,41 @@ if (!window.IS_ADMIN) {
     showToast("Participante removido.");
     fetchAdminState();
   };
+
+  els.profilePersonSelect.addEventListener("change", () => {
+    fillProfileForm(Number(els.profilePersonSelect.value));
+  });
+
+  els.profileForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const id = Number(els.profilePersonSelect.value);
+    const res = await fetch(`/api/admin/participants/${id}/details`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        wishlist: els.profWishlist.value,
+        sizes: els.profSizes.value,
+        favorites: els.profFavorites.value,
+        dislikes: els.profDislikes.value,
+        notes: els.profNotes.value,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showToast(data.error || "Erro ao salvar informacoes.");
+      return;
+    }
+    showToast("Informacoes da pessoa salvas no PostgreSQL!");
+    fetchAdminState();
+  });
+
+  els.togglePairsBtn.addEventListener("click", () => {
+    showPairs = !showPairs;
+    els.pairsList.classList.toggle("hidden", !showPairs);
+    els.togglePairsBtn.textContent = showPairs
+      ? "Ocultar Resultado"
+      : "Mostrar Quem Tirou Quem";
+  });
 
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -236,7 +370,7 @@ if (!window.IS_ADMIN) {
     els.participantName.value = "";
     els.participantWishlist.value = "";
     els.participantName.focus();
-    showToast("Participante salvo no PostgreSQL!");
+    showToast("Participante salvo e PIN gerado!");
     fetchAdminState();
   });
 
@@ -254,7 +388,7 @@ if (!window.IS_ADMIN) {
     }
     els.bulkNames.value = "";
     showToast(
-      `${data.added.length} adicionado(s)` +
+      `${data.added.length} adicionado(s) com PIN` +
         (data.skipped.length ? `, ${data.skipped.length} ignorado(s).` : ".")
     );
     fetchAdminState();

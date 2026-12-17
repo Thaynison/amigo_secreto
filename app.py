@@ -57,6 +57,16 @@ def get_db():
     return psycopg2.connect(url, **kwargs)
 
 
+def generate_unique_pin(cur) -> str:
+    """Gera um PIN numerico unico de 6 digitos para o participante."""
+    for _ in range(50):
+        pin = f"{secrets.randbelow(900000) + 100000}"
+        cur.execute("SELECT 1 FROM participants WHERE access_pin = %s", (pin,))
+        if not cur.fetchone():
+            return pin
+    raise RuntimeError("Nao foi possivel gerar um PIN unico.")
+
+
 def init_db() -> None:
     global _db_initialized
     if _db_initialized:
@@ -78,10 +88,40 @@ def init_db() -> None:
                     name TEXT NOT NULL,
                     name_norm TEXT NOT NULL UNIQUE,
                     wishlist TEXT NOT NULL DEFAULT '',
+                    access_pin TEXT UNIQUE,
+                    sizes TEXT NOT NULL DEFAULT '',
+                    favorites TEXT NOT NULL DEFAULT '',
+                    dislikes TEXT NOT NULL DEFAULT '',
+                    notes TEXT NOT NULL DEFAULT '',
                     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                 );
                 """
             )
+            # Migracao segura caso a tabela ja exista no Neon
+            cur.execute("ALTER TABLE participants ADD COLUMN IF NOT EXISTS access_pin TEXT;")
+            cur.execute("ALTER TABLE participants ADD COLUMN IF NOT EXISTS sizes TEXT NOT NULL DEFAULT '';")
+            cur.execute("ALTER TABLE participants ADD COLUMN IF NOT EXISTS favorites TEXT NOT NULL DEFAULT '';")
+            cur.execute("ALTER TABLE participants ADD COLUMN IF NOT EXISTS dislikes TEXT NOT NULL DEFAULT '';")
+            cur.execute("ALTER TABLE participants ADD COLUMN IF NOT EXISTS notes TEXT NOT NULL DEFAULT '';")
+            cur.execute(
+                """
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_participants_access_pin
+                ON participants (access_pin)
+                WHERE access_pin IS NOT NULL;
+                """
+            )
+
+            # Gera PIN automaticamente para participantes antigos sem PIN
+            cur.execute(
+                "SELECT id FROM participants WHERE access_pin IS NULL OR access_pin = ''"
+            )
+            for row in cur.fetchall():
+                pin = generate_unique_pin(cur)
+                cur.execute(
+                    "UPDATE participants SET access_pin = %s WHERE id = %s",
+                    (pin, row["id"]),
+                )
+
             cur.execute(
                 """
                 CREATE TABLE IF NOT EXISTS draws (
@@ -144,6 +184,17 @@ def admin_required(fn):
     return wrapper
 
 
+def build_receiver_profile(row: dict) -> dict:
+    return {
+        "name": row["receiver_name"],
+        "wishlist": row["receiver_wishlist"] or "",
+        "sizes": row["receiver_sizes"] or "",
+        "favorites": row["receiver_favorites"] or "",
+        "dislikes": row["receiver_dislikes"] or "",
+        "notes": row["receiver_notes"] or "",
+    }
+
+
 @app.before_request
 def ensure_db():
     if request.endpoint == "static":
@@ -155,6 +206,8 @@ def ensure_db():
             return jsonify({"error": str(exc)}), 500
         return render_template("error.html", message=str(exc)), 500
 
+
+# ===================== PAGINAS =====================
 
 @app.route("/")
 def index():
@@ -172,22 +225,17 @@ def admin_logout():
     return redirect(url_for("admin_page"))
 
 
+# ===================== API PUBLICA (PARTICIPANTE VIA PIN) =====================
+
 @app.route("/api/public/info", methods=["GET"])
 def api_public_info():
     with get_db() as conn:
         with conn.cursor() as cur:
             settings = get_settings(cur)
-            cur.execute(
-                """
-                SELECT p.id, p.name, COALESCE(d.drawn, FALSE) AS drawn
-                FROM participants p
-                LEFT JOIN draws d ON d.giver_id = p.id
-                ORDER BY p.name ASC
-                """
-            )
-            participants = [dict(r) for r in cur.fetchall()]
-            total = len(participants)
-            drawn_count = sum(1 for p in participants if p["drawn"])
+            cur.execute("SELECT COUNT(*) AS total FROM participants")
+            total = cur.fetchone()["total"]
+            cur.execute("SELECT COUNT(*) AS drawn_count FROM draws WHERE drawn = TRUE")
+            drawn_count = cur.fetchone()["drawn_count"]
 
     return jsonify(
         {
@@ -197,51 +245,139 @@ def api_public_info():
             "draw_open": settings.get("draw_open") == "1",
             "total_participants": total,
             "drawn_count": drawn_count,
-            "participants": participants,
+        }
+    )
+
+
+@app.route("/api/profile/access", methods=["POST"])
+def api_profile_access():
+    """
+    Participante informa seu PIN pessoal para entrar no perfil.
+    - Se ja sorteou, retorna imediatamente quem tirou + informacoes completas da pessoa.
+    - Se ainda nao sorteou, libera a roleta para rodar 1 unica vez.
+    """
+    data = request.get_json(silent=True) or {}
+    pin = "".join(ch for ch in str(data.get("pin") or "") if ch.isalnum()).strip()
+    if not pin:
+        return jsonify({"error": "Digite o seu PIN de acesso."}), 400
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            settings = get_settings(cur)
+            draw_open = settings.get("draw_open") == "1"
+
+            cur.execute(
+                "SELECT id, name, access_pin FROM participants WHERE access_pin = %s",
+                (pin,),
+            )
+            participant = cur.fetchone()
+            if not participant:
+                return jsonify({"error": "PIN invalido. Verifique o codigo com o organizador."}), 404
+
+            cur.execute(
+                """
+                SELECT
+                    d.drawn,
+                    d.drawn_at,
+                    r.name AS receiver_name,
+                    r.wishlist AS receiver_wishlist,
+                    r.sizes AS receiver_sizes,
+                    r.favorites AS receiver_favorites,
+                    r.dislikes AS receiver_dislikes,
+                    r.notes AS receiver_notes
+                FROM draws d
+                JOIN participants r ON r.id = d.receiver_id
+                WHERE d.giver_id = %s
+                """,
+                (participant["id"],),
+            )
+            draw_row = cur.fetchone()
+
+            # Lista de nomes apenas para animacao visual da roleta (se ainda nao rodou)
+            cur.execute(
+                "SELECT name FROM participants WHERE id <> %s ORDER BY name ASC",
+                (participant["id"],),
+            )
+            pool_names = [r["name"] for r in cur.fetchall()]
+
+    if not draw_open or not draw_row:
+        return jsonify(
+            {
+                "ok": True,
+                "giver_name": participant["name"],
+                "draw_open": False,
+                "drawn": False,
+                "receiver": None,
+                "pool_names": [],
+            }
+        )
+
+    if draw_row["drawn"]:
+        return jsonify(
+            {
+                "ok": True,
+                "giver_name": participant["name"],
+                "draw_open": True,
+                "drawn": True,
+                "drawn_at": draw_row["drawn_at"].isoformat() if draw_row["drawn_at"] else None,
+                "receiver": build_receiver_profile(draw_row),
+                "pool_names": [],
+            }
+        )
+
+    return jsonify(
+        {
+            "ok": True,
+            "giver_name": participant["name"],
+            "draw_open": True,
+            "drawn": False,
+            "receiver": None,
+            "pool_names": pool_names,
         }
     )
 
 
 @app.route("/api/spin", methods=["POST"])
 def api_spin():
+    """
+    Roda o sorteio usando o PIN do participante.
+    - Acao permitida 1 unica vez (lock FOR UPDATE no PostgreSQL).
+    - Depois de rodar, qualquer acesso futuro com o PIN mostra o perfil salvo.
+    """
     data = request.get_json(silent=True) or {}
-    raw_name = (data.get("name") or "").strip()
-    if not raw_name:
-        return jsonify({"error": "Informe ou selecione o seu nome."}), 400
-
-    norm = normalize_name(raw_name)
+    pin = "".join(ch for ch in str(data.get("pin") or "") if ch.isalnum()).strip()
+    if not pin:
+        return jsonify({"error": "PIN obrigatorio."}), 400
 
     with get_db() as conn:
         with conn.cursor() as cur:
             settings = get_settings(cur)
             if settings.get("draw_open") != "1":
                 return (
-                    jsonify(
-                        {
-                            "error": "O sorteio ainda nao foi liberado pelo organizador."
-                        }
-                    ),
+                    jsonify({"error": "O sorteio ainda nao foi liberado pelo organizador."}),
                     403,
                 )
 
             cur.execute(
-                "SELECT id, name FROM participants WHERE name_norm = %s",
-                (norm,),
+                "SELECT id, name FROM participants WHERE access_pin = %s",
+                (pin,),
             )
             giver = cur.fetchone()
             if not giver:
-                return (
-                    jsonify(
-                        {
-                            "error": "Nome nao encontrado na lista. Verifique se digitou exatamente como foi cadastrado."
-                        }
-                    ),
-                    404,
-                )
+                return jsonify({"error": "PIN invalido."}), 404
 
             cur.execute(
                 """
-                SELECT d.id, d.drawn, d.drawn_at, r.name AS receiver_name, r.wishlist AS receiver_wishlist
+                SELECT
+                    d.id,
+                    d.drawn,
+                    d.drawn_at,
+                    r.name AS receiver_name,
+                    r.wishlist AS receiver_wishlist,
+                    r.sizes AS receiver_sizes,
+                    r.favorites AS receiver_favorites,
+                    r.dislikes AS receiver_dislikes,
+                    r.notes AS receiver_notes
                 FROM draws d
                 JOIN participants r ON r.id = d.receiver_id
                 WHERE d.giver_id = %s
@@ -253,44 +389,33 @@ def api_spin():
 
             if not draw_row:
                 return (
-                    jsonify(
-                        {
-                            "error": "Sorteio ainda nao preparado para este participante. Avise o organizador."
-                        }
-                    ),
+                    jsonify({"error": "Sorteio ainda nao preparado. Avise o organizador."}),
                     400,
                 )
 
-            if draw_row["drawn"]:
-                return (
-                    jsonify(
-                        {
-                            "error": f"{giver['name']}, voce ja realizou o seu sorteio! Cada participante pode rodar apenas 1 vez.",
-                            "already_drawn": True,
-                        }
-                    ),
-                    409,
+            already_drawn = bool(draw_row["drawn"])
+            if not already_drawn:
+                cur.execute(
+                    """
+                    UPDATE draws
+                    SET drawn = TRUE, drawn_at = NOW()
+                    WHERE id = %s
+                    """,
+                    (draw_row["id"],),
                 )
-
-            cur.execute(
-                """
-                UPDATE draws
-                SET drawn = TRUE, drawn_at = NOW()
-                WHERE id = %s
-                """,
-                (draw_row["id"],),
-            )
         conn.commit()
 
     return jsonify(
         {
             "ok": True,
+            "already_drawn": already_drawn,
             "giver_name": giver["name"],
-            "receiver_name": draw_row["receiver_name"],
-            "receiver_wishlist": draw_row["receiver_wishlist"] or "",
+            "receiver": build_receiver_profile(draw_row),
         }
     )
 
+
+# ===================== API ADMIN (ORGANIZADOR) =====================
 
 @app.route("/api/admin/login", methods=["POST"])
 def api_admin_login():
@@ -313,7 +438,12 @@ def api_admin_state():
                 SELECT
                     p.id,
                     p.name,
+                    p.access_pin,
                     p.wishlist,
+                    p.sizes,
+                    p.favorites,
+                    p.dislikes,
+                    p.notes,
                     COALESCE(d.drawn, FALSE) AS drawn,
                     d.drawn_at,
                     r.name AS receiver_name,
@@ -401,26 +531,27 @@ def api_admin_add_participants():
                 for line in lines:
                     parts = [p.strip() for p in line.split("-", 1)]
                     name = parts[0][:80]
-                    wishlist = parts[1][:200] if len(parts) > 1 else ""
+                    wishlist = parts[1][:300] if len(parts) > 1 else ""
                     if name:
                         entries.append((name, wishlist))
             else:
                 name = (data.get("name") or "").strip()[:80]
-                wishlist = (data.get("wishlist") or "").strip()[:200]
+                wishlist = (data.get("wishlist") or "").strip()[:300]
                 if not name:
                     return jsonify({"error": "O nome e obrigatorio."}), 400
                 entries.append((name, wishlist))
 
             for name, wishlist in entries:
                 norm = normalize_name(name)
+                pin = generate_unique_pin(cur)
                 cur.execute(
                     """
-                    INSERT INTO participants (name, name_norm, wishlist)
-                    VALUES (%s, %s, %s)
+                    INSERT INTO participants (name, name_norm, wishlist, access_pin)
+                    VALUES (%s, %s, %s, %s)
                     ON CONFLICT (name_norm) DO NOTHING
                     RETURNING id
                     """,
-                    (name, norm, wishlist),
+                    (name, norm, wishlist, pin),
                 )
                 if cur.fetchone():
                     added.append(name)
@@ -437,6 +568,53 @@ def api_admin_add_participants():
     return jsonify({"ok": True, "added": added, "skipped": skipped})
 
 
+@app.route("/api/admin/participants/<int:participant_id>/details", methods=["PUT"])
+@admin_required
+def api_admin_update_participant_details(participant_id: int):
+    """Permite ao admin salvar informacoes especificas de cada pessoa a qualquer momento."""
+    data = request.get_json(silent=True) or {}
+    wishlist = (data.get("wishlist") or "").strip()[:400]
+    sizes = (data.get("sizes") or "").strip()[:200]
+    favorites = (data.get("favorites") or "").strip()[:300]
+    dislikes = (data.get("dislikes") or "").strip()[:300]
+    notes = (data.get("notes") or "").strip()[:600]
+
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE participants
+                SET wishlist = %s,
+                    sizes = %s,
+                    favorites = %s,
+                    dislikes = %s,
+                    notes = %s
+                WHERE id = %s
+                """,
+                (wishlist, sizes, favorites, dislikes, notes, participant_id),
+            )
+            if cur.rowcount == 0:
+                return jsonify({"error": "Participante nao encontrado."}), 404
+        conn.commit()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/admin/participants/<int:participant_id>/regenerate-pin", methods=["POST"])
+@admin_required
+def api_admin_regenerate_pin(participant_id: int):
+    with get_db() as conn:
+        with conn.cursor() as cur:
+            new_pin = generate_unique_pin(cur)
+            cur.execute(
+                "UPDATE participants SET access_pin = %s WHERE id = %s",
+                (new_pin, participant_id),
+            )
+            if cur.rowcount == 0:
+                return jsonify({"error": "Participante nao encontrado."}), 404
+        conn.commit()
+    return jsonify({"ok": True, "access_pin": new_pin})
+
+
 @app.route("/api/admin/participants/<int:participant_id>", methods=["DELETE"])
 @admin_required
 def api_admin_delete_participant(participant_id: int):
@@ -445,11 +623,7 @@ def api_admin_delete_participant(participant_id: int):
             settings = get_settings(cur)
             if settings.get("draw_open") == "1":
                 return (
-                    jsonify(
-                        {
-                            "error": "Resete o sorteio antes de remover participantes."
-                        }
-                    ),
+                    jsonify({"error": "Resete o sorteio antes de remover participantes."}),
                     409,
                 )
             cur.execute("DELETE FROM participants WHERE id = %s", (participant_id,))

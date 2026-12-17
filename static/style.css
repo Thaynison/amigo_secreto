@@ -88,7 +88,7 @@ body {
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
 }
 
 .nav-link {
@@ -113,12 +113,12 @@ body {
 .hero {
   background: linear-gradient(135deg, var(--pine-dark) 0%, var(--pine) 60%, #1b4d35 100%);
   color: #fff;
-  padding: 40px 0 60px;
+  padding: 38px 0 58px;
   border-bottom: 4px solid var(--gold);
 }
 
 .hero-compact {
-  padding: 32px 0 50px;
+  padding: 30px 0 48px;
 }
 
 .badge {
@@ -137,7 +137,7 @@ body {
 
 .hero h1 {
   font-family: "Playfair Display", Georgia, serif;
-  font-size: clamp(1.85rem, 4.5vw, 2.75rem);
+  font-size: clamp(1.85rem, 4.5vw, 2.7rem);
   font-weight: 700;
   margin-bottom: 10px;
   line-height: 1.2;
@@ -145,8 +145,8 @@ body {
 
 .subtitle {
   color: rgba(255, 255, 255, 0.86);
-  max-width: 620px;
-  font-size: 1rem;
+  max-width: 640px;
+  font-size: 0.99rem;
 }
 
 .meta-pills {
@@ -176,12 +176,57 @@ main.container {
   padding-bottom: 48px;
 }
 
+.admin-main {
+  margin-top: -24px;
+  padding-bottom: 48px;
+}
+
+/* Abas do Admin */
+.admin-tabs-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 8px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow);
+}
+
+.admin-tab {
+  flex: 1 1 160px;
+  border: none;
+  background: transparent;
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+}
+
+.admin-tab:hover {
+  background: #f5f0e8;
+  color: var(--pine);
+}
+
+.admin-tab.active {
+  background: var(--pine);
+  color: #fff;
+}
+
 .main-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
-  margin-top: -26px;
-  padding-bottom: 48px;
+}
+
+.admin-grid-reset {
+  margin-top: 0;
+  padding-bottom: 0;
 }
 
 .card {
@@ -199,7 +244,7 @@ main.container {
 .center-card {
   text-align: center;
   max-width: 520px;
-  margin: -26px auto 48px;
+  margin: 0 auto 48px;
 }
 
 .login-card {
@@ -242,6 +287,7 @@ main.container {
   margin-top: 4px;
 }
 
+/* Progresso */
 .progress-header {
   display: flex;
   justify-content: space-between;
@@ -275,13 +321,25 @@ main.container {
   transition: width 0.4s ease;
 }
 
-.select-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 16px;
+/* Input de PIN */
+.pin-input {
+  text-align: center;
+  font-size: 1.55rem !important;
+  font-weight: 700;
+  letter-spacing: 0.25em;
+  color: var(--pine) !important;
+  padding: 15px 14px !important;
 }
 
+.profile-greeting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+/* Roleta */
 .roulette-box {
   background: linear-gradient(180deg, #0d2b1d 0%, #15402c 100%);
   border: 2px solid var(--gold);
@@ -318,32 +376,22 @@ main.container {
   transform: scale(1.04);
 }
 
-.alert-box {
-  background: var(--warn-bg);
-  color: var(--warn-text);
-  border: 1px solid #f4d3b0;
-  border-radius: 10px;
-  padding: 11px 14px;
-  font-size: 0.88rem;
-  font-weight: 600;
-  margin-bottom: 14px;
-}
-
+/* Resultado & Informacoes do Sorteado */
 .result-stage {
   text-align: center;
-  padding: 12px 4px;
+  padding: 4px;
   animation: popIn 0.35s ease;
 }
 
 .result-intro {
-  margin-top: 16px;
+  margin-top: 12px;
   font-size: 1.02rem;
   color: var(--muted);
 }
 
 .receiver-highlight {
   font-family: "Playfair Display", Georgia, serif;
-  font-size: clamp(2rem, 6vw, 2.7rem);
+  font-size: clamp(2rem, 6vw, 2.6rem);
   font-weight: 700;
   color: var(--crimson);
   background: #fdf8ec;
@@ -353,22 +401,57 @@ main.container {
   margin: 14px 0 18px;
 }
 
-.wishlist-box {
+.details-card {
+  text-align: left;
   background: #fcfaf6;
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 13px 16px;
+  border-radius: 14px;
+  padding: 18px;
   margin-bottom: 18px;
-  font-size: 0.94rem;
+}
+
+.details-card h3 {
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 1.12rem;
+  color: var(--pine);
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--border);
+}
+
+.details-list {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.detail-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.detail-label {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.detail-value {
+  font-size: 0.95rem;
+  color: var(--text);
+  white-space: pre-wrap;
 }
 
 .secret-warning {
-  font-size: 0.86rem;
+  font-size: 0.85rem;
   color: var(--pine);
   font-weight: 600;
-  margin-bottom: 18px;
 }
 
+/* Formularios */
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -379,6 +462,12 @@ main.container {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.profiles-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
 .field {
@@ -444,6 +533,7 @@ textarea:focus {
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
 }
 
+/* Botoes */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -521,7 +611,7 @@ textarea:focus {
 
 .btn-sm {
   padding: 7px 12px;
-  font-size: 0.83rem;
+  font-size: 0.82rem;
 }
 
 .btn-lg {
@@ -535,37 +625,68 @@ textarea:focus {
   flex-wrap: wrap;
 }
 
+/* Cards de Participantes com PIN */
 .participants-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 12px;
 }
 
 .participant-item {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 10px;
-  padding: 14px;
+  padding: 15px;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: #fcfaf6;
 }
 
+.participant-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 .participant-name {
   font-weight: 700;
   color: var(--pine);
+  font-size: 1.02rem;
 }
 
-.participant-wish {
-  font-size: 0.83rem;
-  color: var(--muted);
-  margin-top: 3px;
+.participant-pin-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #fff;
+  border: 1px dashed var(--gold);
+  border-radius: 9px;
+  padding: 8px 10px;
+}
+
+.pin-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--pine);
+}
+
+.pin-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.participant-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .status-tag {
   display: inline-block;
-  margin-top: 7px;
   font-size: 0.74rem;
   font-weight: 700;
   padding: 3px 9px;
@@ -579,11 +700,16 @@ textarea:focus {
   color: var(--success-text);
 }
 
+.status-tag.info-ok {
+  background: #eaf1fb;
+  color: #1f5494;
+}
+
 .remove-btn {
   border: none;
   background: transparent;
   color: #9e2a2b;
-  font-size: 1.2rem;
+  font-size: 1.25rem;
   line-height: 1;
   cursor: pointer;
   padding: 2px 6px;
@@ -687,7 +813,6 @@ textarea:focus {
   position: fixed;
   bottom: 20px;
   right: 20px;
-  left: auto;
   max-width: calc(100vw - 40px);
   background: var(--pine-dark);
   color: #fff;
@@ -768,10 +893,10 @@ textarea:focus {
     grid-template-columns: 1fr;
   }
   .card {
-    padding: 20px 18px;
+    padding: 20px 16px;
   }
   .hero {
-    padding: 30px 0 50px;
+    padding: 28px 0 46px;
   }
   .draw-actions {
     width: 100%;

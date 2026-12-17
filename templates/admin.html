@@ -28,11 +28,11 @@
     <div class="container">
       <div class="badge">Area Administrativa</div>
       <h1>Painel do Organizador</h1>
-      <p class="subtitle">Cadastre os nomes no PostgreSQL Neon, libere o sorteio e consulte quem tirou quem (visivel apenas aqui).</p>
+      <p class="subtitle">Gerencie participantes, PINs individuais, informacoes especificas de cada pessoa e o resultado do sorteio.</p>
     </div>
   </header>
 
-  <main class="container">
+  <main class="container admin-main">
     {% if not is_admin %}
     <section class="card center-card login-card">
       <h2>Acesso do Organizador</h2>
@@ -46,10 +46,149 @@
       </form>
     </section>
     {% else %}
-    <div class="main-grid">
+
+    <!-- Navegacao por Abas do Admin -->
+    <div class="admin-tabs-bar" role="tablist">
+      <button type="button" class="admin-tab active" data-admin-tab="participants">Participantes &amp; PINs</button>
+      <button type="button" class="admin-tab" data-admin-tab="profiles">Informacoes das Pessoas</button>
+      <button type="button" class="admin-tab" data-admin-tab="results">Resultado (Admin)</button>
+      <button type="button" class="admin-tab" data-admin-tab="settings">Configuracoes</button>
+    </div>
+
+    <!-- ABA 1: Participantes & PINs -->
+    <div id="tab-participants" class="admin-tab-panel">
+      <div class="main-grid admin-grid-reset">
+        <section class="card full-span">
+          <div class="card-header">
+            <h2>Cadastrar Participantes</h2>
+            <div class="tabs">
+              <button type="button" class="tab-btn active" data-tab="single">Um por vez</button>
+              <button type="button" class="tab-btn" data-tab="bulk">Em lote</button>
+            </div>
+          </div>
+
+          <form id="singleForm" class="form-grid">
+            <div class="field">
+              <label for="participantName">Nome *</label>
+              <input type="text" id="participantName" placeholder="Ex: Maria Clara" required maxlength="80" />
+            </div>
+            <div class="field">
+              <label for="participantWishlist">Dica rapida de presente (opcional)</label>
+              <input type="text" id="participantWishlist" placeholder="Ex: Livros, chocolate amargo" maxlength="300" />
+            </div>
+            <div class="field full">
+              <button type="submit" class="btn btn-primary">Adicionar e Gerar PIN</button>
+            </div>
+          </form>
+
+          <form id="bulkForm" class="form-stack hidden">
+            <div class="field">
+              <label for="bulkNames">Um nome por linha (opcional: <code>Nome - Dica</code>)</label>
+              <textarea id="bulkNames" rows="4" placeholder="Ana - Caneca&#10;Bruno - Camiseta M&#10;Carla - Vinho&#10;Diego"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Importar Lista e Gerar PINs</button>
+          </form>
+        </section>
+
+        <section class="card full-span">
+          <div class="card-header">
+            <div>
+              <h2>Participantes e PINs (<span id="participantCount">0</span>)</h2>
+              <p class="small-muted" id="drawStatusText"></p>
+            </div>
+            <div class="header-actions">
+              <button type="button" id="copyAppUrlBtn" class="btn btn-ghost btn-sm">Copiar Link do App</button>
+              <button type="button" id="clearAllBtn" class="btn btn-danger-ghost btn-sm">Apagar Tudo</button>
+            </div>
+          </div>
+
+          <div id="participantsList" class="participants-grid">
+            <p class="empty-state">Nenhum participante cadastrado ainda.</p>
+          </div>
+
+          <div class="draw-bar">
+            <p class="draw-hint" id="drawHint">Cadastre pelo menos 2 pessoas (ideal: 3 ou mais) e libere o sorteio.</p>
+            <div class="draw-actions">
+              <button type="button" id="resetDrawBtn" class="btn btn-danger-ghost hidden">Resetar Sorteio</button>
+              <button type="button" id="startDrawBtn" class="btn btn-gold" disabled>Liberar Sorteio para Participantes</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ABA 2: Informacoes Especificas por Pessoa -->
+    <div id="tab-profiles" class="admin-tab-panel hidden">
       <section class="card">
         <div class="card-header">
-          <h2>1. Detalhes da Festa</h2>
+          <div>
+            <h2>Informacoes Especificas de Cada Pessoa</h2>
+            <p class="small-muted">Preencha os detalhes de cada participante. Quem sortear esta pessoa vera tudo isso ao entrar com o PIN (pode atualizar mesmo apos o sorteio).</p>
+          </div>
+        </div>
+
+        <div id="profilesEmpty" class="empty-state hidden">
+          Cadastre os participantes na primeira aba para preencher as informacoes individuais.
+        </div>
+
+        <div id="profilesEditor" class="profiles-layout">
+          <div class="field">
+            <label for="profilePersonSelect">Escolha a pessoa para editar</label>
+            <select id="profilePersonSelect"></select>
+          </div>
+
+          <form id="profileForm" class="form-grid">
+            <div class="field full">
+              <label for="profWishlist">Sugestoes de Presente / Lista de Desejos</label>
+              <textarea id="profWishlist" rows="2" maxlength="400" placeholder="Ex: Perfumes amadeirados, livros de ficcao, caneca termica"></textarea>
+            </div>
+            <div class="field">
+              <label for="profSizes">Tamanhos (Roupa, Calcado, Anel...)</label>
+              <input type="text" id="profSizes" maxlength="200" placeholder="Ex: Camiseta M, Calcado 39" />
+            </div>
+            <div class="field">
+              <label for="profFavorites">Cores, Marcas ou Estilos Favoritos</label>
+              <input type="text" id="profFavorites" maxlength="300" placeholder="Ex: Preto, verde musgo, estilo minimalista" />
+            </div>
+            <div class="field full">
+              <label for="profDislikes">O que NAO gosta / Alergias / Restricoes</label>
+              <input type="text" id="profDislikes" maxlength="300" placeholder="Ex: Alergia a amendoim, nao usa roupas estampadas" />
+            </div>
+            <div class="field full">
+              <label for="profNotes">Informacoes Especificas / Observacoes Extras</label>
+              <textarea id="profNotes" rows="3" maxlength="600" placeholder="Qualquer detalhe extra que ajude quem tirou esta pessoa..."></textarea>
+            </div>
+            <div class="field full">
+              <button type="submit" class="btn btn-primary">Salvar Informacoes desta Pessoa</button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <!-- ABA 3: Resultado (Apenas Admin) -->
+    <div id="tab-results" class="admin-tab-panel hidden">
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>Resultado do Sorteio (Apenas Admin)</h2>
+            <p class="small-muted">Veja quem tirou quem e acompanhe quem ja rodou no app.</p>
+          </div>
+          <button type="button" id="togglePairsBtn" class="btn btn-outline btn-sm">Mostrar Quem Tirou Quem</button>
+        </div>
+
+        <div id="resultsClosedHint" class="empty-state">
+          O sorteio ainda nao foi liberado. Va na aba <strong>Participantes &amp; PINs</strong> e clique em liberar sorteio.
+        </div>
+        <div id="pairsList" class="pairs-list hidden"></div>
+      </section>
+    </div>
+
+    <!-- ABA 4: Configuracoes da Festa -->
+    <div id="tab-settings" class="admin-tab-panel hidden">
+      <section class="card">
+        <div class="card-header">
+          <h2>Detalhes da Festa</h2>
         </div>
         <form id="settingsForm" class="form-grid">
           <div class="field full">
@@ -68,73 +207,6 @@
             <button type="submit" class="btn btn-outline">Salvar Detalhes</button>
           </div>
         </form>
-      </section>
-
-      <section class="card">
-        <div class="card-header">
-          <h2>2. Cadastrar Participantes</h2>
-          <div class="tabs">
-            <button type="button" class="tab-btn active" data-tab="single">Um por vez</button>
-            <button type="button" class="tab-btn" data-tab="bulk">Em lote</button>
-          </div>
-        </div>
-
-        <form id="singleForm" class="form-stack">
-          <div class="field">
-            <label for="participantName">Nome *</label>
-            <input type="text" id="participantName" placeholder="Ex: Maria Clara" required maxlength="80" />
-          </div>
-          <div class="field">
-            <label for="participantWishlist">Dica de Presente (opcional)</label>
-            <input type="text" id="participantWishlist" placeholder="Ex: Livros, chocolate amargo" maxlength="200" />
-          </div>
-          <button type="submit" class="btn btn-primary">Adicionar</button>
-        </form>
-
-        <form id="bulkForm" class="form-stack hidden">
-          <div class="field">
-            <label for="bulkNames">Um nome por linha (opcional: <code>Nome - Dica</code>)</label>
-            <textarea id="bulkNames" rows="5" placeholder="Ana - Caneca&#10;Bruno - Camiseta M&#10;Carla - Vinho&#10;Diego"></textarea>
-          </div>
-          <button type="submit" class="btn btn-primary">Importar Lista</button>
-        </form>
-      </section>
-
-      <section class="card full-span">
-        <div class="card-header">
-          <div>
-            <h2>3. Participantes (<span id="participantCount">0</span>)</h2>
-            <p class="small-muted" id="drawStatusText"></p>
-          </div>
-          <div class="header-actions">
-            <button type="button" id="copyAppUrlBtn" class="btn btn-ghost btn-sm">Copiar Link do App</button>
-            <button type="button" id="clearAllBtn" class="btn btn-danger-ghost btn-sm">Apagar Tudo</button>
-          </div>
-        </div>
-
-        <div id="participantsList" class="participants-grid">
-          <p class="empty-state">Nenhum participante cadastrado ainda.</p>
-        </div>
-
-        <div class="draw-bar">
-          <p class="draw-hint" id="drawHint">Cadastre pelo menos 2 pessoas (ideal: 3 ou mais) e libere o sorteio.</p>
-          <div class="draw-actions">
-            <button type="button" id="resetDrawBtn" class="btn btn-danger-ghost hidden">Resetar Sorteio</button>
-            <button type="button" id="startDrawBtn" class="btn btn-gold" disabled>Liberar Sorteio para Participantes</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Secao exclusiva do Admin: Quem sorteou quem -->
-      <section id="pairsSection" class="card full-span hidden">
-        <div class="card-header">
-          <div>
-            <h2>4. Resultado do Sorteio (Apenas Admin)</h2>
-            <p class="small-muted">Consulte aqui caso algum participante esqueca quem tirou.</p>
-          </div>
-          <button type="button" id="togglePairsBtn" class="btn btn-outline btn-sm">Mostrar Quem Tirou Quem</button>
-        </div>
-        <div id="pairsList" class="pairs-list hidden"></div>
       </section>
     </div>
     {% endif %}
